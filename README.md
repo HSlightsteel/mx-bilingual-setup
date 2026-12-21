@@ -49,7 +49,7 @@ TEMPLATE_URLS=["https://raw.githubusercontent.com/Tam-Taro/SEL-Filtering-and-Sor
 3. Run the setup wizard, choose your options, and save.
 
 ## Re-running Anytime
-Because this template skips the Services step and only updates language, sorting, `preferredStreamExpressions`, `excludedStreamExpressions`, `selOverrides`, `excludeUncached`, `yearMatching`, and (optionally) `formatter`, you can re-run it whenever you want to adjust stream counts, reorder Spanish variants, or toggle bilingual priority without losing your addons or API keys.
+Because this template skips the Services step and cleanly overrides all filtering/sorting fields (`preferredLanguages`, `requiredLanguages`, `excludedLanguages`, `includedLanguages`, `preferredSubtitles`, `excludedQualities`, `excludedResolutions`, `sortCriteria` including `uncached`/`series`/`anime`/`cachedMovies`, `preferredStreamExpressions`, `excludedStreamExpressions` including the TorBox `200GB` uncached guard, `includedStreamExpressions` keeping `ISE.json`, `requiredStreamExpressions`, `resultLimits`, `selOverrides`, `enableSeadex`, `digitalReleaseFilter`, `excludeUncached*`, `yearMatching`, and optionally `formatter`), you can re-run it whenever you want to adjust stream counts, reorder Spanish variants, or toggle bilingual priority without losing your addons, API keys, or conflicting with Tamtaro's defaults.
 
 ## Credits
 - Built as a companion extension for [Tamtaro's SEL-Filtering-and-Sorting](https://github.com/Tam-Taro/SEL-Filtering-and-Sorting).

@@ -341,6 +341,63 @@
             "key": "seeders",
             "direction": "desc"
           }
+        ],
+        "series": [],
+        "anime": [],
+        "cachedMovies": [],
+        "uncached": [
+          {
+            "key": "language",
+            "direction": "desc"
+          },
+          {
+            "key": "seadex",
+            "direction": "desc"
+          },
+          {
+            "key": "streamExpressionMatched",
+            "direction": "desc"
+          },
+          {
+            "key": "resolution",
+            "direction": "desc"
+          },
+          {
+            "key": "quality",
+            "direction": "desc"
+          },
+          {
+            "key": "seeders",
+            "direction": "desc"
+          },
+          {
+            "key": "streamExpressionScore",
+            "direction": "desc"
+          },
+          {
+            "key": "subtitle",
+            "direction": "desc"
+          },
+          {
+            "key": "visualTag",
+            "direction": "desc"
+          },
+          {
+            "key": "audioTag",
+            "direction": "desc"
+          },
+          {
+            "key": "encode",
+            "direction": "desc"
+          },
+          {
+            "key": "age",
+            "direction": "asc"
+          },
+          {
+            "key": "bitrate",
+            "direction": "desc"
+          }
         ]
       },
       "excludeUncached": "{{inputs.filtering.excludeUncached}}",
@@ -607,6 +664,10 @@
           "enabled": true
         },
         {
+          "expression": "/*TB Non-Pro Download Limit*/ folderSize(uncached(service(streams, 'torbox')), '200GB')",
+          "enabled": true
+        },
+        {
           "expression": "/*Protect SeaDex & Smart Play*/ merge(passthrough(seadex(streams), 'excluded', 'required', 'limit'), pin(passthrough(message(streams,'includes','🎯 Smart Play'))))",
           "enabled": true
         },
@@ -764,6 +825,39 @@
             }
           }
         }
+      },
+      "requiredLanguages": [],
+      "excludedLanguages": [],
+      "includedLanguages": [],
+      "excludedQualities": [],
+      "excludedResolutions": [],
+      "requiredStreamExpressions": [],
+      "resultLimits": {
+        "mode": "conjunctive"
+      },
+      "syncedIncludedStreamExpressionUrls": [
+        "https://git.tamtaro.de/ISE.json"
+      ],
+      "includedStreamExpressions": [
+        {
+          "expression": "<SYNCED: https://git.tamtaro.de/ISE.json>",
+          "enabled": true
+        }
+      ],
+      "excludeUncachedFromAddons": [],
+      "excludeUncachedFromServices": [],
+      "excludeUncachedFromStreamTypes": [],
+      "excludeUncachedMode": "or",
+      "enableSeadex": true,
+      "digitalReleaseFilter": {
+        "enabled": false,
+        "tolerance": 1,
+        "requestTypes": [
+          "movie",
+          "series",
+          "anime"
+        ],
+        "addons": []
       }
     }
   }
