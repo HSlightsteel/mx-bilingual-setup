@@ -1,0 +1,770 @@
+[
+  {
+    "metadata": {
+      "id": "hslightsteel.mx-bilingual-setup",
+      "name": "MX Bilingual SEL Extension",
+      "description": "Mexican Spanish (es-mx / Latino), Castellano Spanish (es), and English bilingual extension designed to layer on top of **Tamtaro Complete SEL Setup** without touching your addons, services, API keys, regexes, or variants.\n\n* Reorder language priority (`es-mx → es → en`, `es → es-mx → en`, or `es-mx → en → es`)\n* Toggle **Bilingual Priority** on/off (dual EN+ES first vs pure resolution & language)\n* Configure **4K + 1080p stream counts per language** with dynamic spillover & lower-res cutoffs\n* Protects Latino `.mp4` releases from Media Info overwriting `es-mx` to `es`\n* Anime ordering with English-required Dual Audio\n* Safe to re-run anytime to tweak counts, language order, or formatter",
+      "author": "HSlightsteel",
+      "source": "external",
+      "version": "1.0.0",
+      "category": "SEL",
+      "tags": [
+        "Latino",
+        "Spanish",
+        "Bilingual",
+        "SEL",
+        "Anime"
+      ],
+      "services": [],
+      "serviceRequired": false,
+      "setToSaveInstallMenu": true,
+      "changelogUrl": "https://raw.githubusercontent.com/HSlightsteel/mx-bilingual-setup/main/CHANGELOG.md",
+      "inputs": [
+        {
+          "id": "header.intro",
+          "name": "MX Bilingual SEL Extension v1.0.0",
+          "description": "Run this **after** importing [Tamtaro Complete SEL Setup](https://git.tamtaro.de). It keeps your existing addons, services, API keys, regexes, and variants untouched. Re-run anytime to change language order, bilingual priority, or stream counts.",
+          "type": "alert",
+          "intent": "info"
+        },
+        {
+          "id": "header.language",
+          "name": "",
+          "description": "Language & Bilingual Priority",
+          "type": "alert",
+          "intent": "info-basic"
+        },
+        {
+          "id": "languageOrder",
+          "name": "Language Priority Order",
+          "description": "Choose which Spanish variant leads. Latino (`es-mx`) MP4 releases are always distinguished by filename keywords so Media Info `spa` tags never mix them into Castellano.",
+          "type": "select",
+          "required": true,
+          "default": "latino_first",
+          "options": [
+            {
+              "value": "latino_first",
+              "label": "Latino (es-mx) → Spanish (es) → English (Default)"
+            },
+            {
+              "value": "spanish_first",
+              "label": "Spanish (es) → Latino (es-mx) → English"
+            },
+            {
+              "value": "latino_en_spanish",
+              "label": "Latino (es-mx) → English → Spanish (es)"
+            }
+          ]
+        },
+        {
+          "id": "bilingualPriority",
+          "name": "Prioritize Bilingual (Spanish/Latino + English)",
+          "description": "**ON:** Pushes Dual Spanish/Latino + English releases above single-language releases within each language tier. **OFF:** Keeps bilingual streams, but ranks purely by language → resolution → quality (e.g. 4K Spanish-only beats 1080p Dual, and 4K Dual beats 1080p Spanish-only).",
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        {
+          "id": "header.counts",
+          "name": "",
+          "description": "Stream Counts Per Language",
+          "type": "alert",
+          "intent": "info-basic"
+        },
+        {
+          "id": "streams4kPerLang",
+          "name": "4K / 2K Streams Per Language",
+          "description": "Target 4K/1440p streams per language bucket. Unused 4K slots roll into 1080p; unused primary-language slots spill into secondary Spanish & English.",
+          "type": "number",
+          "required": true,
+          "default": 3
+        },
+        {
+          "id": "streams1080pPerLang",
+          "name": "1080p Streams Per Language",
+          "description": "Target 1080p streams per language bucket. Total per bucket = 4K + 1080p (default 3 + 3 = 6 per bucket, 18 total). Lower resolutions are dropped whenever 4K/1080p exist.",
+          "type": "number",
+          "required": true,
+          "default": 3
+        },
+        {
+          "id": "animeMaxStreams",
+          "name": "Max Anime Streams",
+          "description": "Total anime streams to keep (balanced 4K + 1080p, falling back to 720p then lower resolutions).",
+          "type": "number",
+          "required": true,
+          "default": 18
+        },
+        {
+          "id": "filtering",
+          "name": "Filtering & Quality Options",
+          "description": "Control uncached streams, Spanish trackers missing year tags, unreleased CAM/TS/TC fallback, and TRaSH bitrate exemptions.",
+          "type": "subsection",
+          "required": false,
+          "subsectionIntent": "inline",
+          "buttonIntent": "white-subtle",
+          "subOptions": [
+            {
+              "id": "excludeUncached",
+              "name": "Exclude Uncached Streams",
+              "description": "Hide uncached debrid torrents and only return instant cached streams (Easynews++ stays enabled).",
+              "type": "boolean",
+              "required": false,
+              "default": true
+            },
+            {
+              "id": "allowUnknownYear",
+              "name": "Allow Unknown-Year Movies",
+              "description": "Disables strict year matching so Spanish trackers that omit release years (NewPCT1, AtomoHD, DonTorrent, MicroHD) are kept. Wrong years outside ±1 are still filtered.",
+              "type": "boolean",
+              "required": false,
+              "default": true
+            },
+            {
+              "id": "allowUnreleasedCam",
+              "name": "Allow Unreleased CAM / TS / TC Fallback",
+              "description": "Keep CAM/TS/TC/SCR (primary language first) when ≤ 3 real cached HD releases exist; hide them once HD releases are out. When OFF, always exclude CAM/TS/TC/SCR.",
+              "type": "boolean",
+              "required": false,
+              "default": true
+            },
+            {
+              "id": "exemptSpanishFromLowBitrate",
+              "name": "Exempt Latino & Spanish from TRaSH Low Bitrate",
+              "description": "Prevents Tamtaro's TRaSH Low Bitrate rule from dropping Latino/Spanish encodes while keeping English streams filtered.",
+              "type": "boolean",
+              "required": false,
+              "default": true
+            }
+          ]
+        },
+        {
+          "id": "anime",
+          "name": "Anime Options",
+          "description": "Choose how anime audio tracks are ordered.",
+          "type": "subsection",
+          "required": false,
+          "subsectionIntent": "inline",
+          "buttonIntent": "white-subtle",
+          "subOptions": [
+            {
+              "id": "animePriority",
+              "name": "Anime Audio Priority",
+              "description": "Dual Audio/Multi always requires English so non-native dubs (e.g. Tamil/Hindi) do not jump ahead of English.",
+              "type": "select",
+              "required": false,
+              "default": "sub_dual_en_lat_es",
+              "options": [
+                {
+                  "value": "sub_dual_en_lat_es",
+                  "label": "Original+EN Dual → Original Subbed → Dual+EN → EN Dub → Latino Dub → Spanish Dub (Default)"
+                },
+                {
+                  "value": "latino_first",
+                  "label": "Latino Dub → Original+EN Dual → Original Subbed → Dual+EN → EN Dub → Spanish Dub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "formatterOptions",
+          "name": "Formatter Options",
+          "description": "Optionally apply Tamtaro's formatter with cleanly-spaced language flags.",
+          "type": "subsection",
+          "required": false,
+          "subsectionIntent": "inline",
+          "buttonIntent": "white-subtle",
+          "subOptions": [
+            {
+              "id": "applyFlagFormatter",
+              "name": "Apply Tamtaro Formatter with Spaced Flags",
+              "description": "Applies Tamtaro's live formatter (preserving ✓, ⛿, and all icons) with evenly spaced language flags. Turn OFF to leave your current formatter unchanged.",
+              "type": "boolean",
+              "required": false,
+              "default": true
+            }
+          ]
+        },
+        {
+          "id": "credits",
+          "name": "Credits",
+          "description": "",
+          "type": "socials",
+          "socials": [
+            {
+              "id": "github",
+              "url": "https://github.com/HSlightsteel/mx-bilingual-setup"
+            },
+            {
+              "id": "github",
+              "url": "https://github.com/Tam-Taro/SEL-Filtering-and-Sorting"
+            }
+          ]
+        }
+      ]
+    },
+    "config": {
+      "preferredLanguages": {
+        "__switch": "inputs.languageOrder",
+        "cases": {
+          "latino_first": [
+            "Latino",
+            "Spanish",
+            "English",
+            "Dual Audio",
+            "Original",
+            "Dubbed",
+            "Chinese"
+          ],
+          "spanish_first": [
+            "Spanish",
+            "Latino",
+            "English",
+            "Dual Audio",
+            "Original",
+            "Dubbed",
+            "Chinese"
+          ],
+          "latino_en_spanish": [
+            "Latino",
+            "English",
+            "Spanish",
+            "Dual Audio",
+            "Original",
+            "Dubbed",
+            "Chinese"
+          ]
+        },
+        "default": [
+          "Latino",
+          "Spanish",
+          "English",
+          "Dual Audio",
+          "Original",
+          "Dubbed",
+          "Chinese"
+        ]
+      },
+      "preferredSubtitles": {
+        "__switch": "inputs.languageOrder",
+        "cases": {
+          "spanish_first": [
+            "Spanish",
+            "Latino",
+            "English"
+          ]
+        },
+        "default": [
+          "Latino",
+          "Spanish",
+          "English"
+        ]
+      },
+      "sortCriteria": {
+        "global": [
+          {
+            "key": "cached",
+            "direction": "desc"
+          },
+          {
+            "key": "streamExpressionMatched",
+            "direction": "desc"
+          },
+          {
+            "key": "resolution",
+            "direction": "desc"
+          }
+        ],
+        "cached": [
+          {
+            "key": "streamExpressionMatched",
+            "direction": "desc"
+          },
+          {
+            "key": "resolution",
+            "direction": "desc"
+          },
+          {
+            "key": "quality",
+            "direction": "desc"
+          },
+          {
+            "key": "seadex",
+            "direction": "desc"
+          },
+          {
+            "key": "releaseGroup",
+            "direction": "desc"
+          },
+          {
+            "key": "library",
+            "direction": "desc"
+          },
+          {
+            "key": "streamType",
+            "direction": "asc"
+          },
+          {
+            "key": "streamExpressionScore",
+            "direction": "desc"
+          },
+          {
+            "key": "subtitle",
+            "direction": "desc"
+          },
+          {
+            "key": "language",
+            "direction": "desc"
+          },
+          {
+            "key": "visualTag",
+            "direction": "desc"
+          },
+          {
+            "key": "audioTag",
+            "direction": "desc"
+          },
+          {
+            "key": "encode",
+            "direction": "desc"
+          },
+          {
+            "key": "age",
+            "direction": "asc"
+          },
+          {
+            "key": "bitrate",
+            "direction": "desc"
+          },
+          {
+            "key": "seeders",
+            "direction": "desc"
+          }
+        ]
+      },
+      "excludeUncached": "{{inputs.filtering.excludeUncached}}",
+      "yearMatching": {
+        "enabled": true,
+        "tolerance": 1,
+        "strict": {
+          "__switch": "inputs.filtering.allowUnknownYear",
+          "cases": {
+            "true": false,
+            "false": true
+          },
+          "default": false
+        },
+        "strictTypes": {
+          "__switch": "inputs.filtering.allowUnknownYear",
+          "cases": {
+            "true": [],
+            "false": [
+              "movie"
+            ]
+          },
+          "default": []
+        },
+        "useInitialAirDate": true,
+        "requestTypes": [
+          "movie",
+          "series",
+          "anime"
+        ],
+        "addons": []
+      },
+      "syncedPreferredStreamExpressionUrls": [
+        "https://git.tamtaro.de/PSE.json"
+      ],
+      "preferredStreamExpressions": [
+        {
+          "__if": "inputs.anime.animePriority == sub_dual_en_lat_es",
+          "__value": [
+            {
+              "expression": "/*Anime Dual Original + English*/ isAnime ? merge(language(language(streams, 'Japanese', 'Original'), 'English'), language(seadex(streams), 'English')) : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Original Subbed*/ isAnime ? merge(seadex(streams), subtitles(language(streams, 'Japanese', 'Original'), 'English', 'Latino', 'Spanish'), language(streams, 'Japanese', 'Original')) : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Dual Audio + English*/ isAnime ? language(language(streams, 'Dual Audio', 'Multi'), 'English') : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime English Dub*/ isAnime ? language(streams, 'English') : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Latino Dub*/ isAnime ? negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))) : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Spanish Dub*/ isAnime ? negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish')) : []",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.anime.animePriority == latino_first",
+          "__value": [
+            {
+              "expression": "/*Anime Latino Dub*/ isAnime ? negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))) : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Dual Original + English*/ isAnime ? merge(language(language(streams, 'Japanese', 'Original'), 'English'), language(seadex(streams), 'English')) : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Original Subbed*/ isAnime ? merge(seadex(streams), subtitles(language(streams, 'Japanese', 'Original'), 'English', 'Latino', 'Spanish'), language(streams, 'Japanese', 'Original')) : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Dual Audio + English*/ isAnime ? language(language(streams, 'Dual Audio', 'Multi'), 'English') : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime English Dub*/ isAnime ? language(streams, 'English') : []",
+              "enabled": true
+            },
+            {
+              "expression": "/*Anime Spanish Dub*/ isAnime ? negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish')) : []",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == latino_first and inputs.bilingualPriority",
+          "__value": [
+            {
+              "expression": "/*Dual Latino + English*/ isAnime ? [] : language(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Latino Only*/ isAnime ? [] : negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad')))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Spanish + English*/ isAnime ? [] : language(negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish')), 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Spanish Only*/ isAnime ? [] : negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*English*/ isAnime ? [] : language(streams, 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Audio or Original*/ isAnime ? [] : language(streams, 'Dual Audio', 'Original')",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == latino_first and !inputs.bilingualPriority",
+          "__value": [
+            {
+              "expression": "/*Latino*/ isAnime ? [] : negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad')))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Spanish*/ isAnime ? [] : negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*English*/ isAnime ? [] : language(streams, 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Audio or Original*/ isAnime ? [] : language(streams, 'Dual Audio', 'Original')",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == spanish_first and inputs.bilingualPriority",
+          "__value": [
+            {
+              "expression": "/*Dual Spanish + English*/ isAnime ? [] : language(negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish')), 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Spanish Only*/ isAnime ? [] : negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Latino + English*/ isAnime ? [] : language(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Latino Only*/ isAnime ? [] : negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad')))",
+              "enabled": true
+            },
+            {
+              "expression": "/*English*/ isAnime ? [] : language(streams, 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Audio or Original*/ isAnime ? [] : language(streams, 'Dual Audio', 'Original')",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == spanish_first and !inputs.bilingualPriority",
+          "__value": [
+            {
+              "expression": "/*Spanish*/ isAnime ? [] : negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Latino*/ isAnime ? [] : negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad')))",
+              "enabled": true
+            },
+            {
+              "expression": "/*English*/ isAnime ? [] : language(streams, 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Audio or Original*/ isAnime ? [] : language(streams, 'Dual Audio', 'Original')",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == latino_en_spanish and inputs.bilingualPriority",
+          "__value": [
+            {
+              "expression": "/*Dual Latino + English*/ isAnime ? [] : language(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Latino Only*/ isAnime ? [] : negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad')))",
+              "enabled": true
+            },
+            {
+              "expression": "/*English*/ isAnime ? [] : language(streams, 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Spanish + English*/ isAnime ? [] : language(negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish')), 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Spanish Only*/ isAnime ? [] : negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Audio or Original*/ isAnime ? [] : language(streams, 'Dual Audio', 'Original')",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == latino_en_spanish and !inputs.bilingualPriority",
+          "__value": [
+            {
+              "expression": "/*Latino*/ isAnime ? [] : negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad')))",
+              "enabled": true
+            },
+            {
+              "expression": "/*English*/ isAnime ? [] : language(streams, 'English')",
+              "enabled": true
+            },
+            {
+              "expression": "/*Spanish*/ isAnime ? [] : negate(negate(language(streams, 'Latvian'), merge(language(streams, 'Latino'), keyword(streams, 'filename,folderName', 'lat', 'latino', 'dual lat', 'es-mx', 'es-419', 'es-la', 'latam', 'cinecalidad'))), language(streams, 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Dual Audio or Original*/ isAnime ? [] : language(streams, 'Dual Audio', 'Original')",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "expression": "/*𝙲𝚞𝚜𝚝𝚘𝚖 𝚀𝚁 𝚂𝚘𝚛𝚝 - 𝚄𝚜𝚎 𝚠𝚒𝚝𝚑 \"𝚂𝚝𝚛𝚎𝚊𝚖 𝙴𝚡𝚙𝚛𝚎𝚜𝚜𝚒𝚘𝚗𝚜\" 𝚒𝚗𝚜𝚒𝚍𝚎 𝚂𝚘𝚛𝚝 𝙾𝚛𝚍𝚎𝚛.*/ []",
+          "enabled": true
+        },
+        {
+          "expression": "<SYNCED: https://git.tamtaro.de/PSE.json>",
+          "enabled": true
+        }
+      ],
+      "syncedExcludedStreamExpressionUrls": [
+        "https://git.tamtaro.de/ESE.json"
+      ],
+      "excludedStreamExpressions": [
+        {
+          "expression": "/*MX Bilingual SEL Extension v1.0.0 — {{inputs.streams4kPerLang}}x4K + {{inputs.streams1080pPerLang}}x1080p per language*/ []",
+          "enabled": true
+        },
+        {
+          "expression": "<SYNCED: https://git.tamtaro.de/ESE.json>",
+          "enabled": true
+        },
+        {
+          "expression": "/*Protect SeaDex & Smart Play*/ merge(passthrough(seadex(streams), 'excluded', 'required', 'limit'), pin(passthrough(message(streams,'includes','🎯 Smart Play'))))",
+          "enabled": true
+        },
+        {
+          "__if": "inputs.filtering.excludeUncached",
+          "expression": "/*Remove Uncached Debrid*/ uncached(type(streams, 'debrid'))",
+          "enabled": true
+        },
+        {
+          "__if": "inputs.filtering.allowUnreleasedCam",
+          "expression": "/*Final Q SELection*/ count(quality(resolution(cached(streams), '2160p', '1440p', '1080p', '720p'), 'Bluray REMUX', 'Bluray', 'WEB-DL', 'WEBRip', 'DVD REMUX')) > 3 ? merge(quality(streams, 'CAM', 'TS', 'TC', 'SCR'), negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), quality(streams, 'HDRip', 'HC HD-Rip', 'DVDRip', 'HDTV'))) : []",
+          "enabled": true
+        },
+        {
+          "__if": "!inputs.filtering.allowUnreleasedCam",
+          "expression": "/*Final Q SELection (No CAM)*/ merge(quality(streams, 'CAM', 'TS', 'TC', 'SCR'), count(quality(resolution(cached(streams), '2160p', '1440p', '1080p', '720p'), 'Bluray REMUX', 'Bluray', 'WEB-DL', 'WEBRip', 'DVD REMUX')) > 3 ? negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), quality(streams, 'HDRip', 'HC HD-Rip', 'DVDRip', 'HDTV')) : [])",
+          "enabled": true
+        },
+        {
+          "__if": "inputs.languageOrder != spanish_first",
+          "__value": [
+            {
+              "expression": "/*Bucket 1: Latino*/ isAnime ? [] : negate(count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '2160p', '1440p'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - min({{inputs.streams1080pPerLang}}, count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '1080p'))))), slice(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '1080p'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - min({{inputs.streams4kPerLang}}, count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '2160p', '1440p')))))) : count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '720p')) > 0 ? slice(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '720p'), 0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) : slice(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), 0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})), seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Bucket 2: Spanish*/ isAnime ? [] : negate(count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '2160p', '1440p'), 0, ((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))) / 2)) - min(floor((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))) / 2)) / 2), count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '1080p'))))), slice(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '1080p'), 0, ((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))) / 2)) - min(ceil((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))) / 2)) / 2), count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '2160p', '1440p')))))) : count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '720p')) > 0 ? slice(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '720p'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))) / 2))) : slice(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))) / 2))), seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Bucket 3: English & Other*/ isAnime ? [] : negate(count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '2160p', '1440p'), 0, (max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) - min(floor(max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2), count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '1080p'))))), slice(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '1080p'), 0, (max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) - min(ceil(max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2), count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '2160p', '1440p')))))) : count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '720p')) > 0 ? slice(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '720p'), 0, max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish')))) : slice(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), 0, max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish')))), negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams))",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "__if": "inputs.languageOrder == spanish_first",
+          "__value": [
+            {
+              "expression": "/*Bucket 1: Spanish*/ isAnime ? [] : negate(count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '2160p', '1440p'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - min({{inputs.streams1080pPerLang}}, count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '1080p'))))), slice(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '1080p'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - min({{inputs.streams4kPerLang}}, count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '2160p', '1440p')))))) : count(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '720p')) > 0 ? slice(resolution(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), '720p'), 0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) : slice(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'), 0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})), seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Bucket 2: Latino*/ isAnime ? [] : negate(count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '2160p', '1440p'), 0, ((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2)) - min(floor((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2)) / 2), count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '1080p'))))), slice(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '1080p'), 0, ((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2)) - min(ceil((({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2)) / 2), count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '2160p', '1440p')))))) : count(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '720p')) > 0 ? slice(resolution(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), '720p'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2))) : slice(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'), 0, (({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) + floor(max(0, ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}) - count(seMatched(streams, 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2))), seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino'))",
+              "enabled": true
+            },
+            {
+              "expression": "/*Bucket 3: English & Other*/ isAnime ? [] : negate(count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '2160p', '1440p'), 0, (max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) - min(floor(max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2), count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '1080p'))))), slice(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '1080p'), 0, (max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) - min(ceil(max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'))) / 2), count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '2160p', '1440p')))))) : count(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '720p')) > 0 ? slice(resolution(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), '720p'), 0, max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish')))) : slice(negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams), 0, max(({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}}), (3 * ({{inputs.streams4kPerLang}} + {{inputs.streams1080pPerLang}})) - count(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish')))), negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), streams))",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "expression": "/*Anime Bucket (Max {{inputs.animeMaxStreams}}, Balanced 4K+1080p)*/ isAnime ? negate(count(resolution(streams, '2160p', '1440p', '1080p')) > 0 ? merge(slice(resolution(streams, '2160p', '1440p'), 0, {{inputs.animeMaxStreams}} - min(floor({{inputs.animeMaxStreams}} / 2), count(resolution(streams, '1080p')))), slice(resolution(streams, '1080p'), 0, {{inputs.animeMaxStreams}} - min(ceil({{inputs.animeMaxStreams}} / 2), count(resolution(streams, '2160p', '1440p'))))) : count(resolution(streams, '720p')) > 0 ? slice(resolution(streams, '720p'), 0, {{inputs.animeMaxStreams}}) : slice(streams, 0, {{inputs.animeMaxStreams}}), streams) : []",
+          "enabled": true
+        }
+      ],
+      "selOverrides": [
+        {
+          "expression": "[]",
+          "exprNames": [
+            "Final R SELection"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "[]",
+          "exprNames": [
+            "Final Q SELection"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "[]",
+          "exprNames": [
+            "Final SELect: Resolution"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "[]",
+          "exprNames": [
+            "Final SELect: Quality"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "[]",
+          "exprNames": [
+            "SELect *3 Q/R Uncached"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "[]",
+          "exprNames": [
+            "SELect *3 Q/R Cached Usenet"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "[]",
+          "exprNames": [
+            "SELect *3 Q/R Cached Non-Usenet"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "/*Protect Library & Others*/ merge(passthrough(merge(negate(merge(type(uncached(streams),'debrid'), quality(streams, 'CAM','TS','TC','SCR')), library(streams)), seadex(streams)), 'excluded', 'required', 'limit'), pin(passthrough(message(streams,'includes','🎯 Smart Play'))))",
+          "exprNames": [
+            "Protect Library & Others"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "/*#Sonarr*/ /*Bad Dual*/ queryType=='series' ? regexMatched(streams, 'Sonarr Bad Dual Groups') : []",
+          "exprNames": [
+            "Sonarr",
+            "Bad Dual"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "/*#Radarr*/ /*Bad Dual*/ queryType=='movie' ? regexMatched(streams, 'Radarr Bad Dual Groups') : []",
+          "exprNames": [
+            "Radarr",
+            "Bad Dual"
+          ],
+          "disabled": true
+        },
+        {
+          "expression": "/*x265*/ isAnime ? [] : negate(merge(visualTag(streams, 'HDR', 'HDR10', 'HDR10+'), visualTag(streams, 'DV')), encode(negate(resolution(streams, '2160p'), streams), 'HEVC'))",
+          "exprNames": [
+            "x265"
+          ],
+          "disabled": true
+        },
+        {
+          "__if": "inputs.filtering.exemptSpanishFromLowBitrate",
+          "expression": "/*TRaSH Low Bitrate*/ negate(seMatched(streams, 'Dual Latino + English', 'Latino Only', 'Latino', 'Dual Spanish + English', 'Spanish Only', 'Spanish'), count(negate((isAnime or 'Animation' in genres?bitrate(streams,1,'0.67Mbps'):merge(bitrate(quality(resolution(streams,'2160p'),'Bluray REMUX'),1,'25Mbps'),bitrate(quality(resolution(streams,'2160p'),'Bluray'),1,'13.6Mbps'),bitrate(quality(resolution(streams,'2160p'),'WEB-DL','WEBRip'),1,'4.6Mbps'),bitrate(quality(resolution(streams,'2160p'),'HDTV'),1,'11.33Mbps'),bitrate(quality(resolution(streams,'1080p'),'Bluray REMUX'),1,'13.6Mbps'),bitrate(quality(resolution(streams,'1080p'),'Bluray'),1,'6.77Mbps'),bitrate(quality(resolution(streams,'1080p'),'WEB-DL','WEBRip'),1,'1.67Mbps'),bitrate(quality(resolution(streams,'1080p'),'HDTV'),1,'4.51Mbps'),bitrate(quality(resolution(streams,'720p'),'Bluray'),1,'3.43Mbps'),bitrate(quality(resolution(streams,'720p'),'WEB-DL','WEBRip'),1,'1.67Mbps'),bitrate(quality(resolution(streams,'720p'),'HDTV'),1,'2.28Mbps'),bitrate(streams,1,'0.67Mbps'))),cached(streams)))>5?(isAnime or 'Animation'in genres?bitrate(streams,1,'0.67Mbps'):merge(bitrate(quality(resolution(streams,'2160p'),'Bluray REMUX'),1,'25Mbps'),bitrate(quality(resolution(streams,'2160p'),'Bluray'),1,'13.6Mbps'),bitrate(quality(resolution(streams,'2160p'),'WEB-DL','WEBRip'),1,'4.6Mbps'),bitrate(quality(resolution(streams,'2160p'),'HDTV'),1,'11.33Mbps'),bitrate(quality(resolution(streams,'1080p'),'Bluray REMUX'),1,'13.6Mbps'),bitrate(quality(resolution(streams,'1080p'),'Bluray'),1,'6.77Mbps'),bitrate(quality(resolution(streams,'1080p'),'WEB-DL','WEBRip'),1,'1.67Mbps'),bitrate(quality(resolution(streams,'1080p'),'HDTV'),1,'4.51Mbps'),bitrate(quality(resolution(streams,'720p'),'Bluray'),1,'3.43Mbps'),bitrate(quality(resolution(streams,'720p'),'WEB-DL','WEBRip'),1,'1.67Mbps'),bitrate(quality(resolution(streams,'720p'),'HDTV'),1,'2.28Mbps'),bitrate(streams,1,'0.67Mbps'))):[])",
+          "exprNames": [
+            "TRaSH Low Bitrate"
+          ],
+          "disabled": false
+        }
+      ],
+      "formatter": {
+        "__if": "inputs.formatterOptions.applyFlagFormatter",
+        "__value": {
+          "id": "custom",
+          "definitions": {
+            "custom": {
+              "name": "{stream.resolution::exists[\"{stream.resolution::replace('2160p','   4K ')::replace('1440p','    2K ')::replace('p','P')}‍\"||\"‍     \"]}{?‍{stream.type::replace('debrid','    ')::replace('p2p','⁽ᵖ²ᵖ⁾')::replace('live','⁽ˡᶦᵛᵉ⁾')::replace('http','⁽ʷᵉᵇ⁾')::replace('usenet','‍⁽ⁿᶻᵇ⁾‍')::replace('stremio-usenet','‏⁽ⁿᶻᵇ⁾')::replace('info','⁽ᶦⁿᶠᵒ⁾')::replace('statistic','⁽ˢᵗᵃᵗˢ⁾')::replace('external','⁽ᵉˣᵗ⁾')::replace('error','⁽ᵉʳʳᵒʳ⁾')::replace('youtube','⁽ʸᵗ⁾')}‍‍‍?}{service.cached[\"⚡\"||\"‍⏳‍​\"||\"\"]}{?‍‍\n  〈{stream.quality::title::replace('Bluray Remux','Remux')::replace('Web-dl','Web‍-‍dl')::replace('Hc Hd-rip','HC HDRip')::replace('Hdrip','HDRip')}〉‍     ?}{stream.message::~Download[\"{tools.removeLine}\n​\"||\"\"]}{?‍\n  {stream.nSeScore::star::replace('⯪','☆')}            ?}{stream.message::~Download[\"{tools.removeLine}\n​\"||\"\"]}",
+              "description": "{stream.title::exists[\"{stream.library::istrue[\"☁︎\"||\"{stream.preloading::istrue[\"➤\"||\"✎\"]}\"]}  {stream.date::exists[\"{stream.title::title::truncate(25)}\"||\"{stream.title::title::truncate(20)}\"]}\"||\"\"]}{? · {stream.country} ?}{metadata.queryType::~series[\"{stream.date::exists[\"\n▦  {stream.date::date('%-d %b %Y')}\"||\"\"]}\"||\"{stream.date::exists[\"▦  {stream.date::date('%-d %b %Y')} \"||\"{? ({stream.year::replace('-20', '-')::replace('-19', '-')}) ?}\"]}\"]}{?  {stream.seasonEpisode::join('·')::replace('E','ᴇ')::replace('S','s')::translate('0123456789','₀₁₂₃₄₅₆₇₈₉')}?}\n{?▣  {stream.encode} ?}{stream.visualTags::exists[\"{stream.visualTags::in('DV','HLG','HDR','HDR10','HDR10+')[\"✦ \"||\"✧ \"]}{stream.visualTags::sort::join(' · ')::replace('HDR · HDR','HDR')::replace('HDR10 · HDR10','HDR10')}  \"||\"\"]}{stream.visualTags::sort::join(' · ')::replace('HDR · HDR','HDR')::replace('HDR10 · HDR10','HDR10')::length::<=6::and::stream.audioTags::lsort::join(' · ')::replace('DD · DD','DD')::replace('DTS · DTS','DTS')::length::<=10::and::stream.audioChannels::length::<=2[\"{?♬ {stream.audioTags::lsort::join(' · ')::replace('DD · DD','DD')::replace('DTS · DTS','DTS')}?}{?  ♯ {stream.audioChannels::rsort::join(' · ')}?}\"||\"\"]}\n{stream.visualTags::sort::join(' · ')::replace('HDR · HDR','HDR')::replace('HDR10 · HDR10','HDR10')::length::>6::or::stream.audioTags::lsort::join(' · ')::replace('DD · DD','DD')::replace('DTS · DTS','DTS')::length::>10::or::stream.audioTags::lsort::join(' · ')::replace('DD · DD','DD')::replace('DTS · DTS','DTS')::length::>10::or::stream.audioChannels::length::>2[\"{?♬  {stream.audioTags::lsort::join(' · ')::replace('DD · DD','DD')::replace('DTS · DTS','DTS')}?}{?  ♯ {stream.audioChannels::rsort::join(' · ')}?}\"||\"\"]}\n{stream.size::>0[\"{stream.seasonPack[\"❖ \"||\"◈ \"||\"\"]}{stream.size::>0::and::stream.folderSize::>0::and::stream.size::sbytes::~GB::and::stream.folderSize::sbytes::~GB[\"{stream.size::sbytes::replace(' GB','')}\"||\"{stream.size::sbytes}\"]}\"||\"\"]}{stream.folderSize::>0[\" / {stream.folderSize::sbytes}\"||\"\"]}{? · {stream.bitrate::sbitrate::replace('Mbps','ᴹᵇᵖˢ')::replace('Kbps','ᴷᵇᵖˢ')}?}{stream.message::~Download[\"{tools.removeLine}\"||\"\"]}{service.cached::isfalse::or::stream.type::=p2p::and::stream.seeders::>0[\"⇄ {stream.seeders}❦\"||\"\"]}{? · {stream.age}?}\n{stream.proxied[\"⛊ \"||\"⛉ \"]}{?[{service.shortName}] ?}{addon.name}{stream.private[\" ⚿ ᴘʀɪᴠᴀᴛᴇ \"||\"\"]}{? · {stream.releaseGroup::truncate(13)}?}{stream.indexer::exists[\" · {stream.indexer::truncate(13)}\"||\"\"]}{stream.message::~Download[\"{tools.removeLine}\n\"||\"\"]}\n{?{stream.audioTracks::where('lang={user.languages}')::exists::or::stream.uSmallLanguageCodes::exists::or::stream.subbed::or::stream.subtitleTracks::where('lang={user.subtitles}')::exists::or::stream.uSmallSubtitleCodes::exists[\"{stream.mediaInfoQuality::exists[\"✓\"||\"⛿\"]}\"||\"\"]}{stream.audioTracks::where('lang={user.languages}')::exists[\" {stream.audioTracks::where('lang={user.languages}')::each(\"{track.lang::languageCode::smallcaps::replace('ꜱ','s')}{track.title::~descriptive::or::track.visualImpaired[\"ᵈᵉˢᶜʳⁱᵇᵉᵈ\"||\"\"]}{track.commentary[\"ᶜᵒᵐᵐ\"||\"\"]}\")::unique::join(' · ')}\"||\"{stream.uSmallLanguageCodes::exists[\" {stream.uSmallLanguageCodes::join(' · ')::replace('ꜱ','s')::replace('ᴅᴜᴀʟ ᴀᴜᴅɪᴏ','ᴅᴜᴏ')::replace('ᴅᴜʙʙᴇᴅ','ᴅᴜʙ')}\"||\"\"]}\"]}{stream.languageEmojis::exists[\" {stream.languageEmojis::join(' + ')}\"||\"\"]}{stream.subbed[\"{stream.uLanguages::exists[\" · sᴜʙ \"||\" sᴜʙ \"]}\"||\"\"]}{stream.subtitleTracks::where('lang={user.subtitles}')::exists[\"({stream.subtitleTracks::where('lang={user.subtitles}')::each(\"{track.lang::languageCode::smallcaps::replace('ꜱ','s')}{track.title::~dubtitle::or::track.title::~cc[\"{metadata.queryType::~anime[\"ᵈᵘᵇ\"||\"\"]}\"||\"\"]}{track.title::~sign::or::track.forced::or::track.title::~forced[\"ᶠᵒʳᶜᵉᵈ\"||\"\"]}{track.title::~cc::or::track.hearingImpaired::or::track.title::~sdh[\"{metadata.queryType::~anime::isfalse[\"ᶜᶜ\"||\"\"]}\"||\"\"]}\")::unique::join(' · ')})\"||\"{stream.uSmallSubtitleCodes::exists[\"({stream.uSmallSubtitleCodes::join(' · ')::replace('ꜱ','s')})\"||\"\"]}\"]} ?}\n{stream.message::length::>0::or::stream.rseMatched::length::>0::or::stream.editions::exists::or::stream.network::exists::or::stream.seScore::>0::or::stream.seScore::<0[\" » \"||\"\"]}{stream.seadex[\"{stream.seadexBest[\" ʙᴇsᴛ ʀᴇʟᴇᴀsᴇ \"||\" ᴀʟᴛ ʙᴇsᴛ ʀᴇʟᴇᴀsᴇ \"]}\"||\"\"]}{stream.rseMatched::length::>0[\"{stream.rseMatched::remove('TrueHD ATMOS','DD+ ATMOS','ATMOS','TrueHD','DTS-HD MA','FLAC','DTS-HD HRA','DD+','DD','DTS-ES','DTS X','DTS','AAC','Opus','DV (Disk)','DV','HDR10+ Boost','HDR','IMAX Enhanced','IMAX','INTERNAL','No-RlsGroup','FHD','HD','4K','126811','Season Pack')::join(' ')::replace('UHD ','')::replace('HD ','')::replace('Movies Anywhere','MA')::replace('Streaming Boost','')::translate('0123456789','₀₁₂₃₄₅₆₇₈₉')::smallcaps::replace('ꜱ','s')} \"||\"\"]}{stream.rseMatched::length::>0::isfalse::and::stream.network::exists[\"{stream.network::smallcaps::replace('ꜱ','s')} \"||\"\"]}{stream.rseMatched::length::>0::isfalse::and::stream.network::exists::isfalse::and::stream.editions::exists[\"{stream.editions::join('  ')::remove('Edition')::smallcaps::replace('ꜱ','s')} \"||\"\"]}{stream.message::length::>0[\"{stream.message::replace('NZB Health: ✅','✅ ɴᴢʙ')::replace('NZB Health: 🧝','🧝 ɴᴢʙ')::replace('AvailNZB 💚','💚 ɴᴢʙ')::replace('NZB Health: ⚠️','ᴜɴᴠᴇʀɪғɪᴇᴅ ɴᴢʙ')::replace('NZB Health: 🚫','✘ɴᴢʙ')::smallcaps::replace('ꜱ','s')} \"||\"\"]}{stream.seScore::>0::or::stream.seScore::<0[\"{stream.seScore::string::translate('0123456789','₀₁₂₃₄₅₆₇₈₉')}\"||\"\"]}{stream.message::~Download[\"{tools.removeLine}\"||\"\"]}{service.cached::istrue::and::stream.message::~Download::istrue[\"\n➥ DL Stream\"||\"\"]}"
+            }
+          }
+        }
+      }
+    }
+  }
+]
